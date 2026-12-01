@@ -209,8 +209,6 @@ const { data: pendingGuarantorRes, refetch: refreshPendingGuarantors } = useAsyn
   const bankVerified = user?.bankDetails?.verified === true;
   const bankAccountSet = !!user?.bankDetails?.accountNumber;
   const hasTransactionPin = user?.isPinSet === true;
-  const meetsThreshold = !!eligibility?.meetsSavingsThreshold;
-
   const actions = [...QUICK_ACTIONS];
 
   // CTA Link Logic
