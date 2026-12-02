@@ -50,6 +50,19 @@ const TIER_LABELS = {
   "2nd_tier_200": "Second Tier (200%)",
 };
 
+// Statuses for which GET /loans/active returns a loan and the "submitted"
+// screen is legitimate. This is NOT the re-application blocking rule —
+// only active / pending_review block a NEW application (enforced server-side).
+const LIVE_APPLICATION_STATUSES = [
+  "waiting_guarantor",
+  "pending_review",
+  "active",
+  "warning_30_days",
+  "defaulted_60_days",
+  "restricted_90_days",
+  "recovery_120_days",
+];
+
 export function LoanApply() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -72,7 +85,11 @@ export function LoanApply() {
   const [guarantorErrors, setGuarantorErrors] = useState(["", "", "", ""]);
  
  
-  const { data: existingLoan, refetch: refetchExistingLoan } = useAsync(getActiveLoan, []);
+  const {
+    data: existingLoan,
+    isLoading: loadingActiveLoan,
+    refetch: refetchExistingLoan,
+  } = useAsync(getActiveLoan, []);
   const [withdrawing, setWithdrawing] = useState(false);
   const [replacingGuarantorId, setReplacingGuarantorId] = useState(null);
   const [replacementCode, setReplacementCode] = useState("");
@@ -250,98 +267,98 @@ export function LoanApply() {
     }
   }, [draftKey, step, getValues, applicationLoanId, guarantorStatuses]);
 
- useEffect(() => {
-  if (!existingLoan) {
-    // Active-loan endpoint returned no loan. If we were showing a
-    // pre-approval/withdrawn application that was terminated/deleted, clear
-    // the stale submitted state so the member can apply again.
-    if (
+  /*
+   * Reconcile the saved draft with the backend. A draft saved at the
+   * "submitted" step (step 4 / loanId) is ONLY valid while that application
+   * is still live. Once it is completed, fully repaid, withdrawn, rejected
+   * or deleted, GET /loans/active returns nothing — and the stale draft must
+   * be discarded. Otherwise the member is pinned to the Thank-You screen and
+   * cannot apply again even though they are fully eligible.
+   */
+  useEffect(() => {
+    // Wait for the backend lookup to settle. Running while isLoading is true
+    // would clear a draft before the server has answered.
+    if (loadingActiveLoan) return;
+
+    const status = String(existingLoan?.status || "").toLowerCase();
+    const isLiveApplication = LIVE_APPLICATION_STATUSES.includes(status);
+
+    if (isLiveApplication) {
+      const sameLoan =
+        submittedLoanData?._id === existingLoan._id &&
+        submittedLoanData?.status === existingLoan.status;
+      if (!sameLoan) {
+        setSubmittedLoanData(existingLoan);
+        setApplicationLoanId(existingLoan._id);
+      }
+
+      setGuarantorStatuses(
+        (existingLoan.guarantors || []).map(
+          (item) => item.status || "pending"
+        )
+      );
+
+      existingLoan.guarantors?.forEach((item, index) => {
+        if (item.referralCode) {
+          setValue(`guarantorReferralCodes.${index}`, item.referralCode);
+        }
+      });
+
+      // Keep the applicant on the submitted/status screen while the
+      // application is in flight.
+      setStep(4);
+      return;
+    }
+
+    // No live application from the backend. A just-submitted loan lives in
+    // submittedLoanData with an in-flight status until the refetch lands —
+    // never wipe that; it is a real new application, not a stale draft.
+    const justSubmitted =
       submittedLoanData &&
-      ["waiting_guarantor", "pending_review", "withdrawn", "terminated"].includes(submittedLoanData.status)
-    ) {
+      LIVE_APPLICATION_STATUSES.includes(
+        String(submittedLoanData.status).toLowerCase()
+      );
+
+    const hasSubmittedState =
+      step === 4 || Boolean(applicationLoanId) || Boolean(submittedLoanData);
+
+    if (!justSubmitted && hasSubmittedState) {
+      localStorage.removeItem(draftKey);
+      deleteUserDraft().catch(() => {
+        /* best-effort server-side clean-up */
+      });
+
       setSubmittedLoanData(null);
       setApplicationLoanId(null);
-      setGuarantorStatuses(["pending", "pending", "pending", "pending"]);
+      setGuarantorStatuses(["pending", "pending", "pending"]);
+      setGuarantors([null, null, null, null]);
       setStep(0);
+
+      reset({
+        durationMonths: 3,
+        loanType: "cooperative",
+        disbursementMethod: "bank_transfer",
+        amount: "",
+        purpose: "",
+        fullName: user?.fullName || "",
+        email: user?.email || "",
+        phone: user?.phone || "",
+        address: user?.address || "",
+        occupation: user?.occupation || "",
+        guarantorReferralCodes: ["", "", "", ""],
+      });
     }
-    return;
-  }
-
-  // Only these statuses block a new application. All other historical
-  // statuses (completed, withdrawn, rejected, defaulted, etc.) allow reapply.
-  const submittedStatuses = ["active", "pending_review"];
-
-  // If there is an active/submitted loan application,
-  // restore it instead of clearing the application.
-  if (submittedStatuses.includes(existingLoan.status)) {
-    const sameLoan =
-      submittedLoanData?._id === existingLoan._id &&
-      submittedLoanData?.status === existingLoan.status;
-    if (!sameLoan) {
-      setSubmittedLoanData(existingLoan);
-      setApplicationLoanId(existingLoan._id);
-    }
-
-    setGuarantorStatuses(
-      (existingLoan.guarantors || []).map(
-        (item) => item.status || "pending"
-      )
-    );
-
-    existingLoan.guarantors?.forEach((item, index) => {
-      if (item.referralCode) {
-        setValue(
-          `guarantorReferralCodes.${index}`,
-          item.referralCode
-        );
-      }
-    });
-
-    /*
-     * IMPORTANT:
-     * After submission, don't force the applicant back
-     * into the guarantor-entry process.
-     */
-    if (existingLoan.status === "waiting_guarantor") {
-      setStep(4);
-    } else if (existingLoan.status === "pending_review") {
-      setStep(4);
-    } else {
-      setStep(4);
-    }
-
-    return;
-  }
-
-  // Only clear/reset when the previous application
-  // has actually been cancelled/rejected/completed.
-  if (!submittedStatuses.includes(existingLoan.status)) {
-    localStorage.removeItem(draftKey);
-    deleteUserDraft().catch(() => {
-      /* best-effort server-side clean-up */
-    });
-
-    setApplicationLoanId(null);
-    setSubmittedLoanData(null);
-    setGuarantorStatuses(["pending", "pending", "pending", "pending"]);
-    setGuarantors([null, null, null, null]);
-    setStep(0);
-
-    reset({
-      durationMonths: 3,
-      loanType: "cooperative",
-      disbursementMethod: "bank_transfer",
-      amount: "",
-      purpose: "",
-      fullName: user?.fullName || "",
-      email: user?.email || "",
-      phone: user?.phone || "",
-      address: user?.address || "",
-      occupation: user?.occupation || "",
-      guarantorReferralCodes: ["", "", "", ""],
-    });
-  }
-}, [draftKey, existingLoan, reset, setValue, user, submittedLoanData]);
+  }, [
+    draftKey,
+    existingLoan,
+    loadingActiveLoan,
+    reset,
+    setValue,
+    user,
+    step,
+    applicationLoanId,
+    submittedLoanData,
+  ]);
   
 useEffect(() => {
   if (!submittedLoanData) return undefined;
@@ -584,6 +601,10 @@ if (res) {
 
   setSubmittedLoanData(submittedLoan);
   setApplicationLoanId(submittedLoan?._id || null);
+
+  // Refresh the backend "active loan" immediately so the reconciliation
+  // effect sees this new in-flight application instead of the stale null.
+  refetchExistingLoan();
 
   const statuses =
     (submittedLoan?.guarantors || []).map(

@@ -7,9 +7,27 @@ import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 
-test("LoanApply only treats active/pending_review as blocking submitted statuses", () => {
+test("LoanApply restores in-flight applications but not finished ones", () => {
   const src = read("src/pages/user/LoanApply.jsx");
-  assert.match(src, /const submittedStatuses = \["active", "pending_review"\]/);
+  // The status list used for UI restore must include waiting_guarantor —
+  // narrowing it to active/pending_review used to kick freshly submitted
+  // applications back to step 0.
+  assert.match(src, /const LIVE_APPLICATION_STATUSES = \[[\s\S]*?"waiting_guarantor"[\s\S]*?"pending_review"[\s\S]*?"active"/);
+  assert.match(src, /const isLiveApplication = LIVE_APPLICATION_STATUSES\.includes\(status\)/);
+});
+
+test("LoanApply clears a stale submitted draft when no live loan exists", () => {
+  const src = read("src/pages/user/LoanApply.jsx");
+  assert.match(src, /if \(loadingActiveLoan\) return;/);
+  assert.match(src, /const hasSubmittedState =\s*step === 4 \|\| Boolean\(applicationLoanId\) \|\| Boolean\(submittedLoanData\)/);
+  assert.match(src, /if \(!justSubmitted && hasSubmittedState\) \{[\s\S]*?localStorage\.removeItem\(draftKey\)[\s\S]*?deleteUserDraft\(\)/);
+  assert.match(src, /setStep\(0\);[\s\S]*?reset\(\{/);
+});
+
+test("LoanApply does not wipe a just-submitted in-flight application", () => {
+  const src = read("src/pages/user/LoanApply.jsx");
+  assert.match(src, /const justSubmitted =\s*submittedLoanData &&\s*LIVE_APPLICATION_STATUSES\.includes/);
+  assert.match(src, /setSubmittedLoanData\(submittedLoan\);[\s\S]*?refetchExistingLoan\(\);/);
 });
 
 test("Loans screen blocks apply for pending_review and shows explanation", () => {
