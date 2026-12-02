@@ -62,7 +62,6 @@ export function LoanApply() {
   const [applicationLoanId, setApplicationLoanId] = useState(null);
   const [guarantorStatuses, setGuarantorStatuses] = useState(["pending", "pending", "pending"]);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const draftKey = `loan-application-draft-${user?._id || "current"}`;
   const restoredDraft = useRef(false);
   const searchRequestRef = useRef(0);
@@ -95,16 +94,14 @@ export function LoanApply() {
     setWithdrawing(true);
     try {
       const res = await cancelLoanApplication(loanId, "Withdrawn by applicant");
-      toast.success(res?.message || "Loan application withdrawn.");
-      const returnedLoan = res?.loan;
-      if (!returnedLoan || returnedLoan.deleted || returnedLoan.status === "terminated") {
-        setSubmittedLoanData(null);
-        setApplicationLoanId(null);
-        setGuarantorStatuses(["pending", "pending", "pending", "pending"]);
-        setStep(0);
-      } else {
-        setSubmittedLoanData(returnedLoan);
-      }
+      toast.success(res?.message || "Your loan application has been withdrawn successfully. You can start a new application whenever you are ready and eligible.");
+      // Withdrawn historical records are not active/successful. Reset local
+      // progress to initial application start; backend preserves history.
+      setSubmittedLoanData(null);
+      setApplicationLoanId(null);
+      setGuarantorStatuses(["pending", "pending", "pending", "pending"]);
+      setTermsAccepted(false);
+      setStep(0);
       refetchExistingLoan();
       localStorage.removeItem(draftKey);
       deleteUserDraft().catch(() => {});
@@ -270,16 +267,9 @@ export function LoanApply() {
     return;
   }
 
-  // Only statuses the backend actually produces (LoanModel enum).
-  const submittedStatuses = [
-    "waiting_guarantor",
-    "pending_review",
-    "active",
-    "warning_30_days",
-    "defaulted_60_days",
-    "restricted_90_days",
-    "recovery_120_days",
-  ];
+  // Only these statuses block a new application. All other historical
+  // statuses (completed, withdrawn, rejected, defaulted, etc.) allow reapply.
+  const submittedStatuses = ["active", "pending_review"];
 
   // If there is an active/submitted loan application,
   // restore it instead of clearing the application.
@@ -325,10 +315,7 @@ export function LoanApply() {
 
   // Only clear/reset when the previous application
   // has actually been cancelled/rejected/completed.
-  if (
-    existingLoan.status === "rejected" ||
-    existingLoan.status === "completed"
-  ) {
+  if (!submittedStatuses.includes(existingLoan.status)) {
     localStorage.removeItem(draftKey);
     deleteUserDraft().catch(() => {
       /* best-effort server-side clean-up */
@@ -550,8 +537,8 @@ const allGuarantorsVerified =
   const prevStep = () => setStep((s) => Math.max(s - 1, 0));
 
   const onSubmitFinal = async (data) => {
-    if (!termsAccepted || !privacyAccepted) {
-      toast.error("Please accept the Socket Monie Terms and Conditions and Privacy Policy to submit a loan application.");
+    if (!termsAccepted) {
+      toast.error("Please accept the Socket Monie Terms and Conditions to submit a loan application.");
       return;
     }
 
@@ -1490,10 +1477,7 @@ if (res) {
                         I have read and agree to the <Link to={ROUTES.TERMS} state={{ from: location.pathname + location.search + location.hash }} className="text-[#3B62EC] font-semibold">Terms and Conditions</Link> and the <Link to={ROUTES.PRIVACY} state={{ from: location.pathname + location.search + location.hash }} className="text-[#3B62EC] font-semibold">Privacy Policy</Link>.
                       </span>
                     </label>
-                    <label className="flex items-start gap-2 cursor-pointer text-xs text-gray-700">
-                      <input type="checkbox" checked={privacyAccepted} onChange={(e) => setPrivacyAccepted(e.target.checked)} className="mt-0.5 rounded text-[#090F47] focus:ring-0" />
-                      <span>I acknowledge the collection and processing of my information as described in the <Link to={ROUTES.PRIVACY} state={{ from: location.pathname + location.search + location.hash }} className="text-[#3B62EC] font-semibold">Privacy Policy</Link>.</span>
-                    </label>
+                    <p className="text-[10px] text-gray-500">Your privacy acknowledgement remains recorded from registration; see <Link to={ROUTES.PRIVACY} className="text-[#3B62EC] font-semibold">Privacy Policy</Link>.</p>
                   </div>
                   <Button
                   type="submit"

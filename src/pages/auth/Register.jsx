@@ -277,25 +277,25 @@ export function Register() {
     </div><h1 className="text-2xl font-bold tracking-tight">Create an account</h1>
 
         {/* 4-Step Stepper Header */}
-        <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 w-[92%] max-w-md bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-          <div className="flex items-center justify-between relative px-1 md:px-2">
-            <div className="absolute top-4 left-6 right-6 md:left-8 md:right-8 h-[2px] bg-gray-200 z-0" />
+        <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 w-[92%] max-w-md bg-white rounded-2xl px-3 py-4 md:p-4 shadow-sm border border-gray-100">
+          <div className="flex items-start relative">
+            <div className="absolute top-3.5 md:top-4 left-[12.5%] right-[12.5%] h-[2px] bg-gray-200 z-0" />
 
             {STEPS.map((s, idx) => {
               const Icon = s.icon;
               const isReached = idx <= step;
               return (
-                <div key={s.label} className={`relative z-10 flex flex-col items-center min-w-0 flex-1 ${isReached ? "" : "opacity-40"}`}>
+                <div key={s.label} className={`relative z-10 flex flex-col items-center flex-1 min-w-0 ${isReached ? "" : "opacity-40"}`}>
                   <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                    className={`w-7 h-7 md:w-8 md:h-8 rounded-full flex items-center justify-center shrink-0 ${
                       isReached
                         ? "bg-[#3B62EC] text-white"
                         : "bg-gray-100 text-gray-500 border border-gray-200"
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
+                    <Icon className="w-3 h-3 md:w-3.5 md:h-3.5" />
                   </div>
-                  <span className={`text-[9px] md:text-[10px] mt-1.5 md:mt-2 whitespace-nowrap text-center leading-tight ${idx === step ? "font-bold text-gray-900" : "font-semibold text-gray-500"}`}>
+                  <span className={`mt-1.5 md:mt-2 w-full px-0.5 text-[7px] min-[390px]:text-[8px] sm:text-[9px] md:text-[10px] whitespace-nowrap text-center leading-tight tracking-tight md:tracking-normal ${idx === step ? "font-bold text-gray-900" : "font-semibold text-gray-500"}`}>
                     {idx + 1}. {s.label}
                   </span>
                 </div>

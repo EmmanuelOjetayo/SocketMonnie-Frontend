@@ -65,7 +65,7 @@ const sections = [
 ];
 
 export function Privacy() {
-  const [agreed, setAgreed] = useState(false);
+  const [agreed] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from;
@@ -138,12 +138,8 @@ export function Privacy() {
             <p className="text-[11px] text-gray-600 mb-4">
               By using Socket Moni you also agree to the <Link to={ROUTES.TERMS} state={{ from: from || location.pathname + location.search + location.hash }} className="font-semibold text-[#3B62EC]">Terms and Conditions</Link>.
             </p>
-            <label className="flex items-start gap-2 cursor-pointer bg-[#EEF1FD] border border-[#3B62EC]/30 rounded-2xl p-3 mb-5">
-              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 rounded text-[#3B62EC] focus:ring-0" />
-              <span className="text-xs font-semibold text-gray-900">I have read and acknowledge the Socket Monie Privacy Policy.</span>
-            </label>
-            <Button fullWidth onClick={handleAccept} disabled={!agreed} className="bg-[#3B62EC] hover:bg-[#3052D1] rounded-full">
-              I Acknowledge & Continue
+            <Button fullWidth onClick={goBack} className="bg-[#3B62EC] hover:bg-[#3052D1] rounded-full">
+              Back
             </Button>
           </div>
         </div>

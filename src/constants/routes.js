@@ -61,6 +61,7 @@ export const ROUTES = {
   ADMIN_SCORE_CONFIG: "/admin/score-config",
   ADMIN_LOANS: "/admin/loans",
   ADMIN_REPORTS: "/admin/reports",
+  ADMIN_FINANCIAL: "/admin/financial",
   ADMIN_AUDIT: "/admin/audit",
   WITHDRAWS:"/admin/withdraws",
 

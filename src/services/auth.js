@@ -5,15 +5,15 @@ import { mockMember } from "@/mock/member";
 /**
  * ## Login
  * POST /api/auth/login
- * Body: { email, password, termsAccepted, privacyAccepted }
+ * Body: { email, password, termsAccepted }
  * Response: { success, user }
  * Backend sets an httpOnly cookie — no token returned.
  */
-export async function login({ email, password, termsAccepted, privacyAccepted }) {
+export async function login({ email, password, termsAccepted }) {
   if (USE_MOCK) {
     return mockDelay({ success: true, user: mockMember });
   }
-  return apiClient.post("/auth/login", { email, password, termsAccepted, privacyAccepted });
+  return apiClient.post("/auth/login", { email, password, termsAccepted });
 }
 
 /**

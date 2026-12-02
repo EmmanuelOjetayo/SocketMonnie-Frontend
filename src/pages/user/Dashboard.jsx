@@ -149,6 +149,8 @@ const { data: pendingGuarantorRes, refetch: refreshPendingGuarantors } = useAsyn
   const streakMonths = summary?.streakMonths ?? 0;
   const eligibility = eligibilityRes?.eligibility || eligibilityRes || {};
   const activeLoan = activeLoanRes?.loan || activeLoanRes || null;
+  const applicationStatus = String(activeLoan?.status || "").toLowerCase();
+  const hasBlockingLoan = ["active", "pending_review"].includes(applicationStatus);
   const unreadCount = notificationsRes?.unreadCount || 0;
   // Calculate total savings accumulated specifically in the current calendar month
   const monthSavings = useMemo(() => {
@@ -228,7 +230,7 @@ const { data: pendingGuarantorRes, refetch: refreshPendingGuarantors } = useAsyn
       text: "Deposit ₦5k/mo (₦70k total)",
       route: ROUTES.SAVINGS_DEPOSIT,
     };
-  } else if (!activeLoan) {
+  } else if (!hasBlockingLoan) {
     nextAction = {
       text: "Apply for a Loan",
       route: ROUTES.LOANS,

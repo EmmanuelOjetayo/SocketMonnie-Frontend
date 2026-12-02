@@ -124,7 +124,9 @@ export function Profile() {
   const [bankOpen, setBankOpen] = useState(false);
   const [resolvingAccount, setResolvingAccount] = useState(false);
   const [accountVerified, setAccountVerified] = useState(false);
+  const [manualAccountNameRequired, setManualAccountNameRequired] = useState(false);
   const [resolvedAccountName, setResolvedAccountName] = useState("");
+  const [manualAccountName, setManualAccountName] = useState("");
   const [verificationError, setVerificationError] = useState(null);
   const [confirmSave, setConfirmSave] = useState(false);
 
@@ -284,27 +286,37 @@ export function Profile() {
     try {
       const res = await verifyBank(accountNumber, bankCode);
       const resolved = res?.data || {};
-      if (res?.success && resolved.accountName) {
+      if (res?.verification_status === "manual_required" || res?.verificationStatus === "manual_required") {
+        // Preserve account number + bank selection. Require manual account name.
+        setAccountVerified(false);
+        setManualAccountNameRequired(true);
+        setManualAccountName("");
+        setResolvedAccountName("");
+        setBankDetails((d) => ({ ...d, accountNumber, bankCode, accountName: "" }));
+        setConfirmSave(false);
+        setVerificationError("We're temporarily unable to verify your bank account. Please enter your account name as registered with your bank.");
+      } else if (res?.success && resolved.accountName) {
         const name = resolved.accountName;
+        setManualAccountNameRequired(false);
+        setManualAccountName("");
         setResolvedAccountName(name);
-        setBankDetails((d) => ({ ...d, accountName: name, bankCode }));
+        setBankDetails((d) => ({ ...d, accountName: name, bankCode, accountNumber }));
         setAccountVerified(true);
         setConfirmSave(false);
       } else {
         setAccountVerified(false);
+        setManualAccountNameRequired(false);
         setResolvedAccountName("");
         setBankDetails((d) => ({ ...d, accountName: "" }));
-        setVerificationError(
-          res?.message || "Account could not be verified. Please check the account number and bank selection."
-        );
+        setVerificationError(res?.message || "Account could not be verified. Please check the account number and bank selection.");
       }
     } catch (error) {
       setAccountVerified(false);
+      // Genuine invalid account/bank 4xx and provider credential errors stay errors.
+      setManualAccountNameRequired(false);
       setResolvedAccountName("");
       setBankDetails((d) => ({ ...d, accountName: "" }));
-      setVerificationError(
-        error?.data?.message || error?.message || "Account verification failed. Please try again."
-      );
+      setVerificationError(error?.data?.message || error?.message || "Account verification failed. Please try again.");
     } finally {
       setResolvingAccount(false);
     }
@@ -324,6 +336,8 @@ export function Profile() {
     setBankOpen(false);
     // Re-run resolution for the newly selected bank, if an account number is already typed.
     setAccountVerified(false);
+    setManualAccountNameRequired(false);
+    setManualAccountName("");
     setResolvedAccountName("");
     setConfirmSave(false);
     if (acct && acct.length === 10) {
@@ -338,6 +352,8 @@ export function Profile() {
     bankDetailsRef.current = nextDetails;
     setBankDetails(nextDetails);
     setAccountVerified(false);
+    setManualAccountNameRequired(false);
+    setManualAccountName("");
     setConfirmSave(false);
     setResolvedAccountName("");
     setVerificationError(null);
@@ -347,11 +363,12 @@ export function Profile() {
   }
 
   async function handleSaveBankDetails() {
-    if (!bankDetails.bankName || !resolvedAccountName || bankDetails.accountNumber.length !== 10) {
-      toast.error("Please enter valid 10-digit account details");
+    const accountNameToSave = manualAccountNameRequired ? manualAccountName.trim() : resolvedAccountName;
+    if (!bankDetails.bankName || !accountNameToSave || bankDetails.accountNumber.length !== 10) {
+      toast.error(manualAccountNameRequired ? "Please enter your account name as registered with your bank." : "Please enter valid 10-digit account details");
       return;
     }
-    if (!confirmSave) {
+    if (!manualAccountNameRequired && !confirmSave) {
       toast.error("Please confirm the resolved account name before saving");
       return;
     }
@@ -360,8 +377,10 @@ export function Profile() {
       const res = await updateBankDetails({
         bankName: bankDetails.bankName,
         bankCode: bankDetails.bankCode,
-        accountName: resolvedAccountName,
+        accountName: accountNameToSave,
         accountNumber: bankDetails.accountNumber,
+        verificationStatus: manualAccountNameRequired ? "manual" : "verified",
+        verificationSource: manualAccountNameRequired ? "manual" : "flutterwave",
       });
       if (res?.success) {
         if (res.data?.user) setUser(res.data.user);
@@ -1023,6 +1042,21 @@ export function Profile() {
 
               {resolvingAccount && <p className="text-xs font-medium text-gray-500">Verifying account…</p>}
               {verificationError && <p className="text-xs font-medium text-red-600">{verificationError}</p>}
+
+              {manualAccountNameRequired && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+                  <p className="text-[11px] font-semibold text-amber-800">We're temporarily unable to verify your bank account. Please enter your account name as registered with your bank.</p>
+                  <Input
+                    label="Account Name"
+                    value={manualAccountName}
+                    onChange={(e) => setManualAccountName(e.target.value)}
+                    placeholder="Enter account name exactly as registered"
+                    maxLength={100}
+                    required
+                  />
+                  <p className="text-[10px] text-amber-700">The name will be saved as manually entered and will not be marked Flutterwave-verified.</p>
+                </div>
+              )}
 
               {accountVerified && resolvedAccountName && (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">

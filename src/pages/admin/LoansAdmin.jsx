@@ -251,6 +251,20 @@ export function AdminLoans() {
               ) : null}
             </Card>
 
+            <Card className="rounded-2xl border border-[#bdc8f3]/40 p-4 shadow-sm">
+              <h4 className="text-sm font-extrabold text-[#090f24]">Payment history</h4>
+              {Array.isArray(loan.paymentHistory) && loan.paymentHistory.length ? (
+                <div className="mt-3 space-y-2">
+                  {loan.paymentHistory.slice(0, 20).map((payment, idx) => (
+                    <div key={payment._id || payment.reference || payment.transactionId || idx} className="flex items-center justify-between rounded-xl border border-[#dee3f9] bg-[#f8faff] p-3 text-xs">
+                      <div><p className="font-semibold text-[#090f24]">{payment.reference || payment.tx_ref || payment.transactionId || "Payment"}</p><p className="text-text-secondary">{formatDate(payment.paidAt || payment.createdAt || payment.date, "MMM dd, yyyy") || "—"}</p></div>
+                      <p className="font-extrabold text-[#090f24]">{formatNaira(payment.amount || 0)}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="mt-2 text-xs text-text-secondary">No repayment records yet.</p>}
+            </Card>
+
             {Array.isArray(loan.installments || loan.repaymentSchedule) && (loan.installments || loan.repaymentSchedule).length ? (
               <Card className="rounded-2xl border border-[#bdc8f3]/40 p-4 shadow-sm">
                 <h4 className="text-sm font-extrabold text-[#090f24]">Repayment schedule</h4>
@@ -262,7 +276,13 @@ export function AdminLoans() {
                         <p className="text-xs text-text-secondary">Due: {formatDate(inst.dueDate, "MMM dd, yyyy") || "—"}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                        <span className="text-sm font-extrabold text-[#090f24]">{formatNaira(inst.amount || inst.totalAmount || 0)}</span>
+                        <div className="text-right">
+                          <p className="text-sm font-extrabold text-[#090f24]">{formatNaira(inst.amountDue ?? inst.amount ?? inst.totalAmount ?? 0)}</p>
+                          <p className="text-[10px] font-semibold text-text-secondary">
+                            Paid {formatNaira(inst.amountPaid || 0)} · Outstanding {formatNaira(Math.max(0, Number(inst.amountDue ?? inst.amount ?? inst.totalAmount ?? 0) - Number(inst.amountPaid || 0)))}
+                          </p>
+                          {inst.paidAt ? <p className="text-[10px] text-text-muted">Paid {formatDate(inst.paidAt, "MMM dd, yyyy")}</p> : null}
+                        </div>
                         <AdminStatusBadge status={inst.status || "pending"} />
                       </div>
                     </div>

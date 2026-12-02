@@ -60,6 +60,7 @@ import { AdminDashboard } from "@/pages/admin/Dashboard";
 import { AdminMembers } from "@/pages/admin/Members";
 import { AdminLoans } from "@/pages/admin/LoansAdmin";
 import { AdminReports } from "@/pages/admin/AdminReports";
+import { FinancialManagement } from "@/pages/admin/FinancialManagement";
 import { WithdrawalApprovals } from "@/pages/admin/WithdrawalApprovals";
 // Finance & Support
 import { FinanceDashboard } from "@/pages/finance/FinanceDashboard";
@@ -168,6 +169,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.ADMIN_MEMBERS, element: <AdminMembers /> },
           { path: ROUTES.ADMIN_LOANS, element: <AdminLoans /> },
           { path: ROUTES.ADMIN_REPORTS, element: <AdminReports /> },
+          { path: ROUTES.ADMIN_FINANCIAL, element: <FinancialManagement /> },
           { path: ROUTES.ADMIN_SETTINGS, element: <AdminSettings /> },
           { path: ROUTES.ADMIN_SCORE_CONFIG, element: <SocketScoreConfig /> },
           { path: ROUTES.ADMIN_AUDIT, element: <AdminAuditTrail /> },

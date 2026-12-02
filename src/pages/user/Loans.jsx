@@ -37,6 +37,7 @@ export function Loans() {
   // Normalized active loan status
   const loanStatus = (activeLoan?.status || "").trim().toLowerCase();
   const hasActiveLoan = loanStatus === "active";
+  const hasPendingReviewLoan = loanStatus === "pending_review";
   const isWaitingForGuarantors = loanStatus === "waiting_guarantor";
 
   // Calculations for Active Loan Card & Progress Bar
@@ -152,12 +153,14 @@ const metrics = calculateLoanMetrics(activeLoan); // pass active or selected loa
                 <button
                   type="button"
                   onClick={() => {
-                    if (isWaitingForGuarantors) {
+                    if (hasPendingReviewLoan) {
+                      toast.error("Your loan application is awaiting admin review. You cannot submit another application yet.");
+                    } else if (isWaitingForGuarantors) {
                       navigate(ROUTES.LOAN_APPLY);
                     } else if (hasActiveLoan) {
                       navigate(ROUTES.LOAN_REPAY);
                     } else if (isEligible) {
-                      navigate(ROUTES.LOAN_APPLY || "/loan-apply");
+                      navigate(ROUTES.LOAN_APPLY);
                     } else {
                       toast.error("You are not currently eligible to apply for a loan.");
                     }
@@ -168,7 +171,7 @@ const metrics = calculateLoanMetrics(activeLoan); // pass active or selected loa
                     <Calendar className="size-5" />
                   </div>
                   <span className="text-center text-xs font-bold text-gray-800 leading-tight">
-                    {isWaitingForGuarantors ? "Resume Loan" : hasActiveLoan ? "Repay Loan" : "Apply Loan"}
+                    {hasPendingReviewLoan ? "In Review" : isWaitingForGuarantors ? "Resume Loan" : hasActiveLoan ? "Repay Loan" : "Apply Loan"}
                   </span>
                 </button>
 

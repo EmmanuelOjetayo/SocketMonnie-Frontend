@@ -4,7 +4,7 @@ import { FileSpreadsheet, FileText, Calendar, RefreshCw, TrendingUp, Users, Wall
 import { useAsync } from "@/hooks/useAsync";
 import { getAdminReports, downloadReportPdf, downloadReportExcel } from "@/services/adminService";
 import { formatNaira, formatDate } from "@/utils/format";
-import { AdminPageShell, AdminHero, AdminStatCard, AdminStatusBadge } from "@/components/admin";
+import { AdminPageShell, AdminHero, AdminStatCard, AdminStatusBadge, RevenueBreakdown } from "@/components/admin";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { LoadingState } from "@/components/feedback/LoadingState";
@@ -35,12 +35,14 @@ export function AdminReports() {
   const [reportType, setReportType] = useState("overview");
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
+  const [revenuePeriod, setRevenuePeriod] = useState("monthly");
+  const [revenueSource, setRevenueSource] = useState("all");
   const [isPdfDownloading, setIsPdfDownloading] = useState(false);
   const [isExcelDownloading, setIsExcelDownloading] = useState(false);
 
   const { data, isLoading, error, refetch } = useAsync(
-    () => getAdminReports({ type: reportType, month, year }),
-    [reportType, month, year]
+    () => getAdminReports({ type: reportType, month, year, period: revenuePeriod, source: revenueSource === "all" ? undefined : revenueSource }),
+    [reportType, month, year, revenuePeriod, revenueSource]
   );
 
   const stats = data?.stats || data?.data?.stats || {};
@@ -143,6 +145,15 @@ export function AdminReports() {
             <AdminStatCard icon={Building2} label="Loans Disbursed" value={formatNaira(stats.totalLoansDisbursed || 0)} tone="brand" />
             <AdminStatCard icon={TrendingUp} label="Gross Revenue / Interest" value={formatNaira(stats.totalRevenue || 0)} tone="success" />
           </div>
+
+          {(isOverview || reportType === "revenue") ? (
+            <RevenueBreakdown
+              revenue={stats.revenueBreakdown || { totalRevenue: stats.totalRevenue || stats.totalAmount || 0, loanInterestRevenue: stats.loanInterestRevenue || 0, socketMinutesRevenue: stats.socketMinutesRevenue || 0 }}
+              period={revenuePeriod}
+              onPeriodChange={setRevenuePeriod}
+              onSourceChange={setRevenueSource}
+            />
+          ) : null}
 
           {isOverview ? (
             <Card className="rounded-2xl border border-[#bdc8f3]/40 bg-white p-5 shadow-sm">

@@ -122,11 +122,15 @@ export async function rejectWithdrawal(withdrawalId, reason) {
  * Admin: Fetch report overview data and list entries
  * GET /api/admin/reports
  */
-export async function getAdminReports({ type = "overview", month, year } = {}) {
+export async function getAdminReports({ type = "overview", month, year, period, source, startDate, endDate } = {}) {
   const params = new URLSearchParams();
   if (type) params.append("type", type);
   if (month) params.append("month", month);
   if (year) params.append("year", year);
+  if (period) params.append("period", period);
+  if (source) params.append("source", source);
+  if (startDate) params.append("startDate", startDate);
+  if (endDate) params.append("endDate", endDate);
 
   return apiClient.get(`/admin/reports?${params.toString()}`);
 }

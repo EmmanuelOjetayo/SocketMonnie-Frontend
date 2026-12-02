@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   ArrowLeft,
@@ -22,6 +22,7 @@ import { LoadingState } from "@/components/feedback/LoadingState";
 import { useAsync } from "@/hooks/useAsync";
 import { getGuarantorRequestByToken, respondToGuarantorRequest } from "@/services/guarantor";
 import { formatNaira } from "@/utils/format";
+import { ROUTES } from "@/constants/routes";
 
 export function GuarantorVerify({ pendingRequest, isModal = false, onClose, onRefresh }) {
   const params = useParams();
@@ -156,51 +157,28 @@ export function GuarantorVerify({ pendingRequest, isModal = false, onClose, onRe
     );
   }
 
-  // Exact mappings from backend response payload
+  // Borrower-focused summary (never guarantor-oriented stats). No private
+  // contact info, identifiers, auth fields, or unnecessary financial data.
   const applicant = request.applicant || {};
   const loan = request.loan || {};
-  const guarantorStats = request.guarantorStats || {};
+  const borrowerSummary = request.borrowerSummary || {};
+  const savingsConsistency = borrowerSummary.savingsConsistency || {};
+  const currentLoan = borrowerSummary.currentLoan || null;
+  const proposedRepayment = borrowerSummary.proposedRepayment || {};
 
   const borrowerName = applicant.fullName || "Unknown Borrower";
   const memberSinceText = formatDate(applicant.memberSince);
-  const regNumber = applicant.referralCode;
 
   const loanType = loan.loanType || "Cooperative Loan";
-  const loanAmount = loan.amount ?? 0;
-  const tenure = loan.durationMonths ?? 0;
-  const interestRateText = loan.interestRate != null
-    ? `${loan.interestRate}%`
-    : loanAmount > 0 && loan.interest != null
-      ? `${Math.round((loan.interest / loanAmount) * 100)}%`
-      : "—";
+  const loanAmount = loan.amount ?? loan.principalAmount ?? borrowerSummary.requestedLoanAmount ?? 0;
+  const tenure = loan.durationMonths ?? borrowerSummary.requestedDurationMonths ?? 0;
+  const interestRateText = loan.interestRate != null ? `${loan.interestRate}%` : "—";
   const dueDateText = formatDate(loan.estimatedDueDate) || "—";
-  const totalPayment = loan.totalRepayable ?? 0;
+  const totalPayment = loan.totalRepayable ?? proposedRepayment.totalRepayable ?? 0;
 
   const remainingTimeText = getRemainingTime(request.expiresAt);
-
-  const summaryCards = [
-    {
-      key: "standing",
-      icon: Users,
-      label: "Active Standing",
-      value: guarantorStats.activeStanding ?? "—",
-      wrapClass: "bg-indigo-50 text-indigo-600",
-    },
-    {
-      key: "loan",
-      icon: Wallet,
-      label: "Savings ",
-      value: guarantorStats.activeGuaranteedAmount != null ? formatNaira(guarantorStats.activeGuaranteedAmount) : "—",
-      wrapClass: "bg-emerald-50 text-emerald-600",
-    },
-    {
-      key: "score",
-      icon: Gauge,
-      label: "Socket Score",
-      value: guarantorStats.socketScore != null ? `${guarantorStats.socketScore}%` : "—",
-      wrapClass: "bg-sky-50 text-sky-600",
-    },
-  ];
+  const borrowerSocketScore = borrowerSummary.socketScore ?? null;
+  const savingsConsistent = savingsConsistency.isConsistent === true;
 
   const content = (
     <div className={isModal ? "w-full max-w-lg bg-[#F8FAFC] rounded-3xl pb-8 shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto relative animate-in fade-in zoom-in-95 duration-200" : "min-h-screen bg-[#F8FAFC] pb-10"}>
@@ -286,20 +264,12 @@ export function GuarantorVerify({ pendingRequest, isModal = false, onClose, onRe
               </span>
             </div>
 
-            {(memberSinceText || regNumber) && (
+            {memberSinceText && (
               <div className="space-y-1.5 pt-2 border-t border-gray-100">
-                {memberSinceText && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-gray-600">
-                    <Clock className="size-3.5 text-gray-400 shrink-0" />
-                    <span>Member Since: <strong className="text-gray-800">{memberSinceText}</strong></span>
-                  </div>
-                )}
-                {regNumber && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-gray-600">
-                    <Hash className="size-3.5 text-gray-400 shrink-0" />
-                    <span>Reg Number: <strong className="text-gray-800">{regNumber}</strong></span>
-                  </div>
-                )}
+                <div className="flex items-center gap-1.5 text-[11px] text-gray-600">
+                  <Clock className="size-3.5 text-gray-400 shrink-0" />
+                  <span>Member Since: <strong className="text-gray-800">{memberSinceText}</strong></span>
+                </div>
               </div>
             )}
           </Card>
@@ -359,34 +329,55 @@ export function GuarantorVerify({ pendingRequest, isModal = false, onClose, onRe
         {/* GUARANTOR RESPONSIBILITY SECTION */}
         <div className="space-y-2">
           <h2 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-            Guarantor Responsibility
+            Understanding Your Responsibility as a Guarantor
           </h2>
           <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 flex items-start gap-3">
             <div className="size-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shrink-0">
               <ShieldAlert className="size-5" />
             </div>
-            <p className="text-[11px] text-emerald-900 leading-relaxed">
-              By accepting, you agree to guarantee this loan. If the borrower defaults, you will be responsible for the full repayment of this loan.
-            </p>
+            <div className="text-[11px] text-emerald-900 leading-relaxed space-y-2">
+              <p>By accepting this request, you are agreeing to stand as a guarantor for the borrower and support their loan application. Your responsibility is to help ensure that the borrower fulfils their repayment obligations.</p>
+              <p>If the borrower fails to repay the loan as agreed, the platform may contact you and take the actions permitted under the applicable loan agreement and guarantor terms. Depending on the agreement: you may be contacted when the borrower misses repayments; you may be required to assist in resolving the repayment default; you may become financially responsible for the guaranteed obligation, but only to the extent established by the applicable agreement and lawful enforcement process; and the borrower's repayment failure may affect your relationship with the platform or your eligibility for certain platform services, where the applicable terms provide for this.</p>
+              <p><strong>Please review the borrower's financial summary and the applicable guarantor agreement carefully before accepting. Do not accept a request unless you understand and are comfortable with the responsibility.</strong></p>
+              <p>Accepting does not automatically authorize unrestricted deductions from your savings or account. Any financial liability or enforcement action must be grounded in the actual agreement and applicable law.</p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Link to={ROUTES.TERMS} className="font-bold underline">Terms and Conditions</Link>
+                <Link to={ROUTES.PRIVACY} className="font-bold underline">Privacy Policy</Link>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* GUARANTOR SUMMARY SECTION */}
+        {/* BORROWER SUMMARY SECTION */}
         <div className="space-y-2">
-          <h2 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-            Guarantor Summary
-          </h2>
-          <div className="grid grid-cols-3 gap-3">
-            {summaryCards.map(({ key, icon: Icon, label, value, wrapClass }) => (
-              <Card key={key} className={`p-3 rounded-2xl text-center space-y-1.5 border-0 ${wrapClass}`}>
-                <div className="size-8 mx-auto rounded-full bg-white/70 flex items-center justify-center">
-                  <Icon className="size-4" />
-                </div>
-                <p className="text-sm font-extrabold">{value}</p>
-                <p className="text-[9px] font-semibold opacity-80">{label}</p>
-              </Card>
-            ))}
-          </div>
+          <h2 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Borrower Summary</h2>
+          <Card className="p-4 rounded-2xl bg-white shadow-sm border border-gray-100 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div><p className="text-[10px] text-gray-400 font-medium">SocketScore</p><p className="text-sm font-extrabold text-gray-900">{borrowerSocketScore != null ? borrowerSocketScore : "—"}</p></div>
+              <div><p className="text-[10px] text-gray-400 font-medium">Savings Consistency</p><p className="text-sm font-extrabold text-gray-900">{savingsConsistent ? "Consistent" : "Inconsistent"}</p><p className="text-[9px] text-gray-500">{savingsConsistency.qualifyingMonths ?? 0}/{savingsConsistency.windowMonths ?? 6} qualifying months</p></div>
+              <div><p className="text-[10px] text-gray-400 font-medium">Active Saving Periods</p><p className="text-sm font-extrabold text-gray-900">{savingsConsistency.activeSavingPeriods ?? 0}</p></div>
+              <div><p className="text-[10px] text-gray-400 font-medium">Missed/Inconsistent Periods</p><p className="text-sm font-extrabold text-gray-900">{savingsConsistency.missedPeriods ?? 0}</p></div>
+            </div>
+            <p className="text-[10px] text-gray-500">SocketScore reflects verified savings discipline, repayment behaviour, profile completion and community trust. Savings figures use actual completed ledger records; no savings consistency is fabricated.</p>
+          </Card>
+          <Card className="p-4 rounded-2xl bg-white shadow-sm border border-gray-100 space-y-2">
+            <h3 className="text-xs font-bold text-gray-900">Current loan information</h3>
+            {currentLoan ? (
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div><span className="text-gray-400">Original amount</span><p className="font-extrabold">{formatNaira(currentLoan.originalAmount || 0)}</p></div>
+                <div><span className="text-gray-400">Outstanding balance</span><p className="font-extrabold">{formatNaira(currentLoan.outstandingBalance || 0)}</p></div>
+                <div><span className="text-gray-400">Repayment status</span><p className="font-extrabold">{currentLoan.repaymentStatus || "—"}</p></div>
+                <div><span className="text-gray-400">Overdue amount</span><p className="font-extrabold">{formatNaira(currentLoan.overdueAmount || 0)}</p></div>
+                <div className="col-span-2 text-gray-500">On-time paid {currentLoan.repaymentConsistency?.onTimePaid ?? 0}/{currentLoan.repaymentConsistency?.paidInstallments ?? 0}; missed {currentLoan.repaymentConsistency?.missedInstallments ?? 0}; track {currentLoan.repaymentConsistency?.isOnTrack ? "on track" : "check"}</div>
+              </div>
+            ) : <p className="text-xs font-semibold text-emerald-700">No active loan exists.</p>}
+          </Card>
+          {Array.isArray(borrowerSummary.savingsHistory) && borrowerSummary.savingsHistory.length ? (
+            <Card className="p-4 rounded-2xl bg-white shadow-sm border border-gray-100">
+              <h3 className="text-xs font-bold text-gray-900 mb-2">Recent savings activity</h3>
+              <div className="space-y-1">{borrowerSummary.savingsHistory.map((s, i) => <div key={i} className="flex justify-between text-[11px]"><span className="capitalize text-gray-500">{s.type} · {formatDate(s.date) || "—"}</span><span className="font-bold">{formatNaira(s.amount || 0)}</span></div>)}</div>
+            </Card>
+          ) : null}
         </div>
 
         {/* ACTION BUTTONS */}

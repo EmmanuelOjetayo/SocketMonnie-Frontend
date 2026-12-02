@@ -42,7 +42,7 @@ export function Login() {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "", termsAccepted: false, privacyAccepted: false },
+    defaultValues: { email: "", password: "", termsAccepted: false },
   });
 
   async function onSubmit(values) {
@@ -51,7 +51,6 @@ export function Login() {
         email: values.email,
         password: values.password,
         termsAccepted: values.termsAccepted,
-        privacyAccepted: values.privacyAccepted,
       });
       if (res?.success) {
         toast.success(res.message || "Welcome back!");
@@ -190,7 +189,7 @@ export function Login() {
                   </div>
                 </div>
 
-                {/* Terms & Conditions / Privacy Policy acceptance (mandatory) */}
+                {/* Terms acceptance; privacy was recorded at registration. */}
                 <div className="space-y-3 border-t border-border pt-4">
                   <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-text-secondary">
                     <input
@@ -218,27 +217,9 @@ export function Login() {
                       .
                     </span>
                   </label>
-                  <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-text-secondary">
-                    <input
-                      type="checkbox"
-                      {...register("privacyAccepted")}
-                      className="mt-0.5 size-4 shrink-0 rounded text-brand-600 focus:ring-brand-200"
-                    />
-                    <span>
-                      I acknowledge the collection and processing of my information as described in the{" "}
-                      <Link
-                        to={ROUTES.PRIVACY}
-                        state={backLinkState}
-                        className="font-semibold text-brand-600 hover:underline"
-                      >
-                        Privacy Policy
-                      </Link>
-                      .
-                    </span>
-                  </label>
-                  {(errors?.termsAccepted || errors?.privacyAccepted) && (
+                  {errors?.termsAccepted && (
                     <p className="text-xs font-medium text-danger-500">
-                      {errors?.termsAccepted?.message || errors?.privacyAccepted?.message}
+                      {errors.termsAccepted.message}
                     </p>
                   )}
                 </div>

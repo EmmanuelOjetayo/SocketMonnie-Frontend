@@ -2,7 +2,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { getAdminReports } from "@/services/adminService";
 import { formatNaira } from "@/utils/format";
 import { Users, Landmark, Percent, DollarSign, LayoutDashboard } from "lucide-react";
-import { AdminPageShell, AdminHero, AdminStatCard } from "@/components/admin";
+import { AdminPageShell, AdminHero, AdminStatCard, RevenueBreakdown } from "@/components/admin";
 import { LoadingState } from "@/components/feedback/LoadingState";
 import { ErrorState } from "@/components/feedback/ErrorState";
 
@@ -53,12 +53,16 @@ export function AdminDashboard() {
           <AdminStatCard
             icon={DollarSign}
             label="Revenue This Month"
-            value={formatNaira(stats.revenue || 0)}
-            trend={stats.revenueGrowth != null ? `${Number(stats.revenueGrowth)}% vs last month` : "Revenue snapshot"}
+            value={formatNaira(stats.revenue ?? stats.totalRevenue ?? 0)}
+            trend={(stats.revenueGrowth ?? stats.revenueBreakdown?.revenueGrowthRate) != null ? `${Number(stats.revenueGrowth ?? stats.revenueBreakdown?.revenueGrowthRate)}% vs previous period` : "Revenue snapshot"}
             tone="success"
           />
         </div>
       )}
+
+      {!isLoading && !error ? (
+        <RevenueBreakdown revenue={stats.revenueBreakdown || { totalRevenue: stats.revenue ?? stats.totalRevenue ?? 0, loanInterestRevenue: stats.loanInterestRevenue || 0, socketMinutesRevenue: stats.socketMinutesRevenue || 0 }} />
+      ) : null}
     </AdminPageShell>
   );
 }
