@@ -75,7 +75,8 @@ export function LoanApply() {
   const [applicationLoanId, setApplicationLoanId] = useState(null);
   const [guarantorStatuses, setGuarantorStatuses] = useState(["pending", "pending", "pending"]);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const draftKey = `loan-application-draft-${user?._id || "current"}`;
+  // Drafts are server-only (GET/PUT/DELETE /api/user/draft). No localStorage
+  // copy — a cached step-4 draft was the root cause of the re-application bug.
   const restoredDraft = useRef(false);
   const searchRequestRef = useRef(0);
 
@@ -120,7 +121,6 @@ export function LoanApply() {
       setTermsAccepted(false);
       setStep(0);
       refetchExistingLoan();
-      localStorage.removeItem(draftKey);
       deleteUserDraft().catch(() => {});
     } catch (error) {
       toast.error(
@@ -202,8 +202,9 @@ export function LoanApply() {
 
   useEffect(() => {
     let cancelled = false;
-    // Backend draft sync (owner decision #4): server draft is the source of
-    // truth; localStorage remains an offline fallback cache.
+    // The server draft is the ONLY source of truth. No localStorage fallback:
+    // a cached step-4 draft survived logout/completion and pinned members to
+    // the "submitted" screen even after they became eligible again.
     const applyDraft = (draft) => {
       if (!draft) return false;
       Object.entries(draft.values || {}).forEach(([name, value]) => setValue(name, value));
@@ -218,20 +219,10 @@ export function LoanApply() {
       try {
         serverDraft = await getUserDraft("loan_application");
       } catch {
-        serverDraft = null; // offline/API failure → localStorage fallback
+        serverDraft = null; // offline/API failure → start a fresh application
       }
       if (cancelled || restoredDraft.current) return;
-      if (serverDraft?.data) {
-        applyDraft(serverDraft.data);
-      } else {
-        let localDraft = null;
-        try {
-          localDraft = JSON.parse(localStorage.getItem(draftKey) || "null");
-        } catch {
-          localStorage.removeItem(draftKey);
-        }
-        applyDraft(localDraft);
-      }
+      applyDraft(serverDraft?.data || null);
       restoredDraft.current = true;
     };
 
@@ -239,33 +230,29 @@ export function LoanApply() {
     return () => {
       cancelled = true;
     };
-  }, [draftKey, setValue]);
+  }, [setValue]);
 
   useEffect(() => {
-    if (restoredDraft.current) {
-      let previousDraft = null;
-      try {
-        previousDraft = JSON.parse(localStorage.getItem(draftKey) || "null");
-      } catch {
-        previousDraft = null;
-      }
-      const draft = {
-        step,
-        values: getValues(),
-        loanId: applicationLoanId || previousDraft?.loanId || null,
-        guarantorStatuses,
-      };
-      localStorage.setItem(draftKey, JSON.stringify(draft));
+    // Never persist a "submitted" draft before the backend confirms whether
+    // there is a live application — otherwise a stale step-4 draft could be
+    // written straight back to the server.
+    if (!restoredDraft.current || loadingActiveLoan) return undefined;
 
-      // Debounced server sync (backend is the source of truth).
-      const serverSyncTimer = setTimeout(() => {
-        saveUserDraft(draft, "loan_application").catch(() => {
-          /* best-effort; localStorage already persisted the draft */
-        });
-      }, 800);
-      return () => clearTimeout(serverSyncTimer);
-    }
-  }, [draftKey, step, getValues, applicationLoanId, guarantorStatuses]);
+    const draft = {
+      step,
+      values: getValues(),
+      loanId: applicationLoanId || null,
+      guarantorStatuses,
+    };
+
+    // Debounced server sync — the server is the single source of truth.
+    const serverSyncTimer = setTimeout(() => {
+      saveUserDraft(draft, "loan_application").catch(() => {
+        /* best-effort; no client-side cache to fall back to */
+      });
+    }, 800);
+    return () => clearTimeout(serverSyncTimer);
+  }, [step, getValues, applicationLoanId, guarantorStatuses, loadingActiveLoan]);
 
   /*
    * Reconcile the saved draft with the backend. A draft saved at the
@@ -323,7 +310,6 @@ export function LoanApply() {
       step === 4 || Boolean(applicationLoanId) || Boolean(submittedLoanData);
 
     if (!justSubmitted && hasSubmittedState) {
-      localStorage.removeItem(draftKey);
       deleteUserDraft().catch(() => {
         /* best-effort server-side clean-up */
       });
@@ -349,7 +335,6 @@ export function LoanApply() {
       });
     }
   }, [
-    draftKey,
     existingLoan,
     loadingActiveLoan,
     reset,
@@ -614,22 +599,10 @@ if (res) {
   setGuarantorStatuses(statuses);
 
   /*
-   * The application has now been submitted.
-   *
-   * Do NOT send another request from the frontend.
-   * Backend applyForLoan() handles guarantor notification.
+   * The application has now been submitted. Backend applyForLoan() handles
+   * guarantor notification — no duplicate request from the frontend.
    */
-  localStorage.setItem(
-    draftKey,
-    JSON.stringify({
-      step: 4,
-      values: data,
-      loanId: submittedLoan?._id || null,
-      guarantorStatuses: statuses,
-    })
-  );
-
-  // Server-side draft sync (backend is the source of truth).
+  // Server draft is the single source of truth (no localStorage copy).
   saveUserDraft(
     {
       step: 4,
@@ -639,7 +612,7 @@ if (res) {
     },
     "loan_application"
   ).catch(() => {
-    /* best-effort; localStorage already persisted the draft */
+    /* best-effort; the loan itself is already persisted server-side */
   });
 
   /*

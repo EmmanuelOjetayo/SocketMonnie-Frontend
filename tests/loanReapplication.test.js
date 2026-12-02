@@ -20,8 +20,17 @@ test("LoanApply clears a stale submitted draft when no live loan exists", () => 
   const src = read("src/pages/user/LoanApply.jsx");
   assert.match(src, /if \(loadingActiveLoan\) return;/);
   assert.match(src, /const hasSubmittedState =\s*step === 4 \|\| Boolean\(applicationLoanId\) \|\| Boolean\(submittedLoanData\)/);
-  assert.match(src, /if \(!justSubmitted && hasSubmittedState\) \{[\s\S]*?localStorage\.removeItem\(draftKey\)[\s\S]*?deleteUserDraft\(\)/);
+  assert.match(src, /if \(!justSubmitted && hasSubmittedState\) \{[\s\S]*?deleteUserDraft\(\)/);
   assert.match(src, /setStep\(0\);[\s\S]*?reset\(\{/);
+});
+
+test("LoanApply uses server drafts only — no localStorage draft cache", () => {
+  const src = read("src/pages/user/LoanApply.jsx");
+  assert.ok(!/localStorage\.(getItem|setItem|removeItem)/.test(src));
+  assert.ok(!src.includes("draftKey"));
+  assert.match(src, /if \(!restoredDraft\.current \|\| loadingActiveLoan\) return undefined;/);
+  assert.match(src, /loanId: applicationLoanId \|\| null,/);
+  assert.match(src, /applyDraft\(serverDraft\?\.data \|\| null\)/);
 });
 
 test("LoanApply does not wipe a just-submitted in-flight application", () => {
