@@ -131,7 +131,7 @@ export function LoanEligibilityCard({ eligibility, socketScore = 95, onViewDetai
             <div className="space-y-3 py-1">
               <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-100">
                 <div className="flex items-center gap-2.5">
-                  {monthsCount >= (minMonths ?? 6) ? (
+                  {monthsCount >= (minMonths ?? 3) ? (
                     <CheckCircle2 className="size-5 text-[#10B981] shrink-0" />
                   ) : (
                     <XCircle className="size-5 text-rose-500 shrink-0" />
@@ -141,7 +141,7 @@ export function LoanEligibilityCard({ eligibility, socketScore = 95, onViewDetai
                   </span>
                 </div>
                 <span className="text-xs font-bold text-gray-700">
-                  {monthsCount ?? 0} / {minMonths ?? 6} mos
+                  {monthsCount ?? 0} / {minMonths ?? 3} mos
                 </span>
               </div>
 

@@ -13,7 +13,7 @@ import { ErrorState } from "@/components/feedback/ErrorState";
 const DEFAULTS = {
   loanTiers: { firstLoan: 0.7, secondLoan: 1.0, thirdLoan: 1.5 },
   interestRates: { bronze: 10, silver: 8, gold: 6, platinum: 5 },
-  eligibility: { minSavings: 70000, minMonths: 6 },
+  eligibility: { minSavings: 70000, minMonths: 3 },
   withdrawalFee: 100,
   latePenaltyRate: 2,
   referralReward: { referrerAmount: 500, referredUserAmount: 0, qualificationEvent: "membership_fee_paid" },

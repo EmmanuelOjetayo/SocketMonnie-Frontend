@@ -81,7 +81,7 @@ export function Savings() {
 
   // Loan Eligibility Progress
   const monthsCount = eligibility?.monthsCount ?? streakMonths;
-  const minMonths = eligibility?.minMonths ?? 6;
+  const minMonths = eligibility?.minMonths ?? 3;
   const minSavings = eligibility?.minSavings ?? 70000;
   const monthsProgress = minMonths > 0 ? Math.min((monthsCount / minMonths) * 100, 100) : 0;
   const savingsProgress = minSavings > 0 ? Math.min((totalSaved / minSavings) * 100, 100) : 0;
