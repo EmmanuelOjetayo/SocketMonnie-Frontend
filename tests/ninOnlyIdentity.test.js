@@ -57,7 +57,7 @@ test("OTP submission sends the retained NIN only, never BVN", () => {
   const formData = extractBlock(
     otpSource,
     "const kycFormData = new FormData();",
-    "uploadKycDocument(kycFormData);",
+    "uploadKycDocument(kycFormData, showUploadStage);",
   );
 
   assert.ok(!/\bbvn\b/i.test(formData));

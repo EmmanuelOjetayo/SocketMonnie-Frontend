@@ -61,7 +61,7 @@ test("OTP verification finishes KYC and goes straight to Create PIN", () => {
   const source = read("src/pages/auth/VerifyOtp.jsx");
 
   assert.ok(source.includes("await takePendingKyc()"));
-  assert.ok(source.includes("uploadKycDocument(kycFormData)"));
+  assert.match(source, /uploadKycDocument\(kycFormData(?:\s*,[^)]*)?\)/);
   assert.ok(source.includes("Create PIN"));
 
   const transition = source.slice(source.indexOf('localStorage.removeItem("user_email");'));

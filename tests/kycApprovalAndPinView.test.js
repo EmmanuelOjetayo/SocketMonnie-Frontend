@@ -137,7 +137,7 @@ test("OTP verification refreshes /me after a successful KYC upload", () => {
   assert.ok(source.includes("const { authenticate, setUser, refreshUser } = useAuth();"));
 
   const uploadBlock = source.slice(
-    source.indexOf("try {\n          const kycRes = await uploadKycDocument(kycFormData);"),
+    source.indexOf("try {\n          const kycRes = await uploadKycDocument(kycFormData, showUploadStage);"),
     source.indexOf("} catch (kycErr) {")
   );
   assert.ok(uploadBlock.includes("await refreshUser();"));
