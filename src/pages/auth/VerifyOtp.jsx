@@ -6,6 +6,7 @@ import { OtpInput } from "@/components/forms/OtpInput";
 import { resendOtp, verifyOtp } from "@/services/auth";
 import { uploadKycDocument, uploadProfilePicture } from "@/services/user";
 import { normalizeUser } from "@/utils/userProfile";
+import { UPLOAD_STAGES } from "@/utils/imageCompression";
 import { takePendingSelfie } from "@/utils/pendingSelfie";
 import { setPendingKyc, takePendingKyc } from "@/utils/pendingKyc";
 import { ROUTES } from "@/constants/routes";
@@ -20,6 +21,9 @@ export function VerifyOtp() {
 
   const destination =
     location.state?.destination || localStorage.getItem("user_email") || "your email";
+
+  const showUploadStage = (message) => toast.loading(message, { id: "kyc-upload-stage" });
+  const clearUploadStage = () => toast.dismiss("kyc-upload-stage");
 
   const [code, setCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -56,15 +60,17 @@ export function VerifyOtp() {
         const formData = new FormData();
         formData.append("file", pendingSelfie);
         try {
-          const picRes = await uploadProfilePicture(formData);
+          const picRes = await uploadProfilePicture(formData, showUploadStage);
           const avatarUrl = picRes?.data?.avatarUrl || null;
           if (avatarUrl && setUser) {
             setUser((prev) => (prev ? normalizeUser({ ...prev, avatarUrl }) : prev));
           }
+          clearUploadStage();
           toast.success("Profile picture uploaded.");
         } catch (picErr) {
           console.error("Profile picture upload failed:", picErr);
-          toast("Profile picture could not be uploaded — you can try again later.");
+          clearUploadStage();
+          toast.error(picErr?.message || UPLOAD_STAGES.FAILED);
         }
       }
 
@@ -79,22 +85,24 @@ export function VerifyOtp() {
         kycFormData.append("nin", pendingKyc.nin || "");
 
         try {
-          const kycRes = await uploadKycDocument(kycFormData);
+          const kycRes = await uploadKycDocument(kycFormData, showUploadStage);
           if (kycRes?.success === false) {
             throw new Error(kycRes?.message || "KYC upload failed");
           }
+          clearUploadStage();
           toast.success("Identity document uploaded.");
           // Pull the latest /me payload so `kycSubmitted` is accurate before
           // the user reaches PIN setup / dashboard.
           await refreshUser();
         } catch (kycErr) {
           console.error("KYC upload failed:", kycErr);
+          clearUploadStage();
           try {
             await setPendingKyc(pendingKyc);
           } catch (restoreErr) {
             console.error("Could not retain KYC for retry:", restoreErr);
           }
-          toast.error("Identity document could not be uploaded — you can try again later.");
+          toast.error(kycErr?.message || UPLOAD_STAGES.FAILED);
         }
       }
 

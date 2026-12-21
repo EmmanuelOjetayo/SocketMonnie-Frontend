@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://checkout.flutterwave.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' https: data:; connect-src 'self' http://localhost:5000 https://socketmonnie.onrender.com https://socketmonnie-frontend.onrender.com https://socketmonnie.netlify.app https://checkout.flutterwave.com; frame-src https://checkout.flutterwave.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://checkout.flutterwave.com; worker-src 'self'; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' https: data:; connect-src 'self' http://localhost:5000 https://socketmonnie.onrender.com https://socketmonnie-frontend.onrender.com https://socketmonnie.netlify.app https://checkout.flutterwave.com; frame-src https://checkout.flutterwave.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

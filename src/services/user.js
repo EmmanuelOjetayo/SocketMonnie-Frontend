@@ -1,6 +1,7 @@
 import { apiClient } from "./apiClient";
 import { mockDelay, USE_MOCK } from "./mockDelay";
 import { mockMember } from "@/mock/member";
+import { prepareUploadFormData, UPLOAD_STAGES } from "@/utils/imageCompression";
 
 /**
  * ## Get Current Member Profile
@@ -29,9 +30,16 @@ export async function updatePersonalInfo(payload) {
  * Body: FormData { documentType, file, nin }
  * Response: { success, data: { kycStatus, kycSubmitted } }
  */
-export async function uploadKycDocument(formData) {
-  if (USE_MOCK) return mockDelay({ success: true, status: "pending_review" });
-  return apiClient.post("/user/kyc", formData);
+export async function uploadKycDocument(formData, onStage = () => {}) {
+  if (USE_MOCK) {
+    onStage(UPLOAD_STAGES.SUCCESS);
+    return mockDelay({ success: true, status: "pending_review" });
+  }
+  onStage(UPLOAD_STAGES.UPLOADING);
+  const prepared = await prepareUploadFormData(formData, onStage);
+  const result = await apiClient.post("/user/kyc", prepared);
+  onStage(UPLOAD_STAGES.SUCCESS);
+  return result;
 }
 
 /**
@@ -52,9 +60,16 @@ export async function viewKycDetails({ pin }) {
  * Body: FormData { file }
  * Response: { success, data: { avatarUrl, selfieUrl } }
  */
-export async function uploadProfilePicture(formData) {
-  if (USE_MOCK) return mockDelay({ success: true, data: { avatarUrl: null } });
-  return apiClient.post("/user/profile-picture", formData);
+export async function uploadProfilePicture(formData, onStage = () => {}) {
+  if (USE_MOCK) {
+    onStage(UPLOAD_STAGES.SUCCESS);
+    return mockDelay({ success: true, data: { avatarUrl: null } });
+  }
+  onStage(UPLOAD_STAGES.UPLOADING);
+  const prepared = await prepareUploadFormData(formData, onStage);
+  const result = await apiClient.post("/user/profile-picture", prepared);
+  onStage(UPLOAD_STAGES.SUCCESS);
+  return result;
 }
 
 /**

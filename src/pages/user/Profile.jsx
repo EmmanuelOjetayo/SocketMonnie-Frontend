@@ -29,6 +29,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useAsync } from "@/hooks/useAsync";
 import { useResendCooldown } from "@/hooks/useResendCooldown";
 import { formatNaira } from "@/utils/format";
+import { UPLOAD_STAGES } from "@/utils/imageCompression";
 import { getSavingsSummary } from "@/services/savings";
 import { getActiveLoan } from "@/services/loans";
 import { getBanks, verifyBank } from "@/services/payments";
@@ -137,6 +138,7 @@ export function Profile() {
   });
   const [kycFile, setKycFile] = useState(null);
   const [isUploadingKyc, setIsUploadingKyc] = useState(false);
+  const [uploadStage, setUploadStage] = useState("");
   // Sensitive KYC details live only in component memory after a PIN check.
   const [kycPin, setKycPin] = useState("");
   const [kycDetails, setKycDetails] = useState(null);
@@ -430,13 +432,14 @@ export function Profile() {
       return;
     }
     setIsUploadingKyc(true);
+    setUploadStage(UPLOAD_STAGES.PREPARING);
     const formData = new FormData();
     formData.append("file", kycFile);
     formData.append("documentType", kycData.documentType);
     formData.append("nin", kycData.nin);
 
     try {
-      const res = await uploadKycDocument(formData);
+      const res = await uploadKycDocument(formData, setUploadStage);
       if (res?.success) {
         await refreshUser();
         setKycFile(null);
@@ -446,9 +449,10 @@ export function Profile() {
         toast.error(res?.message || "Failed to update KYC");
       }
     } catch (error) {
-      toast.error(error?.data?.message || error?.message || "Failed to update document");
+      toast.error(error?.data?.message || error?.message || UPLOAD_STAGES.FAILED);
     } finally {
       setIsUploadingKyc(false);
+      setUploadStage("");
     }
   }
 
@@ -648,19 +652,21 @@ export function Profile() {
     }
 
     setIsUpdatingPhoto(true);
+    setUploadStage(UPLOAD_STAGES.PREPARING);
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await uploadProfilePicture(formData);
+      const res = await uploadProfilePicture(formData, setUploadStage);
       const avatarUrl = res?.data?.avatarUrl || res?.data?.selfieUrl || null;
       if (avatarUrl) {
         setUser((prev) => (prev ? normalizeUser({ ...prev, avatarUrl }) : prev));
       }
       toast.success(res?.message || "Profile picture updated.");
     } catch (error) {
-      toast.error(error?.data?.message || error?.message || "Failed to update profile picture");
+      toast.error(error?.data?.message || error?.message || UPLOAD_STAGES.FAILED);
     } finally {
       setIsUpdatingPhoto(false);
+      setUploadStage("");
     }
   }
 
@@ -1267,9 +1273,16 @@ export function Profile() {
             )}
 
             {kycStatus !== "approved" && (
-            <Button fullWidth isLoading={isUploadingKyc} onClick={handleKycUpload} className="mt-4 rounded-full bg-[#1d2d6d]">
-              {kycSubmitted ? "Update Document" : "Submit KYC"}
-            </Button>
+            <>
+              {uploadStage && (
+                <p className="mt-2 text-center text-xs font-medium text-[#3b5bdb]" role="status">
+                  {uploadStage}
+                </p>
+              )}
+              <Button fullWidth isLoading={isUploadingKyc} onClick={handleKycUpload} className="mt-4 rounded-full bg-[#1d2d6d]">
+                {kycSubmitted ? "Update Document" : "Submit KYC"}
+              </Button>
+            </>
             )}
               </>
             )}
@@ -1566,6 +1579,11 @@ export function Profile() {
             />
 
             <div className="space-y-2.5 pt-1">
+              {uploadStage && (
+                <p className="text-center text-xs font-medium text-[#3b5bdb]" role="status">
+                  {uploadStage}
+                </p>
+              )}
               <Button
                 fullWidth
                 isLoading={isUpdatingPhoto}

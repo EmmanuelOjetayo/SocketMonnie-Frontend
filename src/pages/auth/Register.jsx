@@ -30,6 +30,7 @@ import {
 import logo from "@/assets/logo.png";
 import { register } from "@/services/auth";
 import { ROUTES } from "@/constants/routes";
+import { validateUploadFile } from "@/utils/imageCompression";
 import { setPendingSelfie } from "@/utils/pendingSelfie";
 import { setPendingKyc } from "@/utils/pendingKyc";
 import { isEligibleDob, getMaxDob } from "@/utils/ageValidation";
@@ -128,6 +129,15 @@ export function Register() {
 
   const handleFileChange = (setter) => (e) => {
     const file = e.target.files?.[0] || null;
+    if (file) {
+      try {
+        validateUploadFile(file);
+      } catch (error) {
+        toast.error(error?.message || "Please choose a valid image or PDF.");
+        e.target.value = "";
+        return;
+      }
+    }
     setter(file);
   };
 
