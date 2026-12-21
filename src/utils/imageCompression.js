@@ -32,7 +32,7 @@ const markCompressed = (file, degraded = false) => {
       enumerable: false,
       configurable: true,
     });
-  } catch (_) {
+  } catch {
     // Non-extensible File objects are still usable; the WeakSet is enough.
   }
   return file;
@@ -75,7 +75,7 @@ const toJpegFile = (compressed, original) => {
       type: "image/jpeg",
       lastModified: Date.now(),
     });
-  } catch (_) {
+  } catch {
     return compressed;
   }
 };
