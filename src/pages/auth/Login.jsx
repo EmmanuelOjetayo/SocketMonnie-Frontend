@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,18 +33,35 @@ function resolveErrorMessage(error) {
 }
 
 export function Login() {
-  const { login } = useAuth();
+  const { login, verifyAdminMfa } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaEmail, setMfaEmail] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaSubmitting, setMfaSubmitting] = useState(false);
 
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "", termsAccepted: false },
   });
+
+  const navigateByRole = (role) => {
+    if (role === ROLES.SUPER_ADMIN) {
+      navigate(ROUTES.ADMIN);
+    } else if (role === ROLES.FINANCE_MANAGER) {
+      navigate(ROUTES.FINANCE);
+    } else if (role === ROLES.CUSTOMER_SUPPORT) {
+      navigate(ROUTES.SUPPORT);
+    } else {
+      navigate(ROUTES.DASHBOARD);
+    }
+  };
 
   async function onSubmit(values) {
     try {
@@ -52,18 +70,15 @@ export function Login() {
         password: values.password,
         termsAccepted: values.termsAccepted,
       });
+      if (res?.data?.mfaRequired || res?.mfaRequired) {
+        setMfaEmail(res?.data?.email || getValues("email"));
+        setMfaRequired(true);
+        toast.success("A verification code has been sent to your email.");
+        return;
+      }
       if (res?.success) {
         toast.success(res.message || "Welcome back!");
-        const userRole = res?.data?.user?.role;
-        if (userRole === ROLES.SUPER_ADMIN) {
-          navigate(ROUTES.ADMIN);
-        } else if (userRole === ROLES.FINANCE_MANAGER) {
-          navigate(ROUTES.FINANCE);
-        } else if (userRole === ROLES.CUSTOMER_SUPPORT) {
-          navigate(ROUTES.SUPPORT);
-        } else {
-          navigate(ROUTES.DASHBOARD);
-        }
+        navigateByRole(res?.data?.user?.role);
       } else {
         // Login resolved without throwing, but the backend reported
         // failure (e.g. wrong password) — log the payload so the
@@ -73,6 +88,28 @@ export function Login() {
       }
     } catch (error) {
       toast.error(resolveErrorMessage(error));
+    }
+  }
+
+  async function onSubmitMfa(event) {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(mfaCode)) {
+      toast.error("Enter the 6-digit verification code from your email.");
+      return;
+    }
+    setMfaSubmitting(true);
+    try {
+      const res = await verifyAdminMfa({ email: mfaEmail, otp: mfaCode });
+      if (res?.success) {
+        toast.success(res.message || "Verification successful.");
+        navigateByRole(res?.data?.user?.role);
+      } else {
+        toast.error(res?.message || "Verification failed.");
+      }
+    } catch (error) {
+      toast.error(resolveErrorMessage(error));
+    } finally {
+      setMfaSubmitting(false);
     }
   }
 
@@ -156,6 +193,43 @@ export function Login() {
                 </p>
               </div>
 
+              {mfaRequired ? (
+                <form onSubmit={onSubmitMfa} className="space-y-5" noValidate>
+                  <div className="rounded-2xl border border-brand-100 bg-brand-50/60 p-4 text-sm text-text-secondary">
+                    Enter the 6-digit verification code sent to <span className="font-semibold text-text-primary">{mfaEmail}</span>.
+                  </div>
+                  <FormField
+                    name="mfaCode"
+                    label="Verification code"
+                    icon={ShieldCheck}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    value={mfaCode}
+                    onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                    register={() => ({ name: "mfaCode" })}
+                  />
+                  <Button
+                    type="submit"
+                    fullWidth
+                    size="lg"
+                    isLoading={mfaSubmitting}
+                    icon={ArrowRight}
+                    iconPosition="right"
+                    className="mt-1 h-14 rounded-2xl bg-gradient-to-r from-[#5B76E1] to-[#32417B] text-[15px] font-bold shadow-lg shadow-brand-900/25"
+                  >
+                    Verify and sign in
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => { setMfaRequired(false); setMfaCode(""); }}
+                    className="w-full text-center text-xs font-semibold text-brand-600 hover:underline"
+                  >
+                    Use a different account
+                  </button>
+                </form>
+              ) : (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
                 <FormField
                   name="email"
@@ -236,6 +310,7 @@ export function Login() {
                   Log In
                 </Button>
               </form>
+              )}
 
               <div className="my-6 flex items-center gap-3">
                 <span className="h-px flex-1 bg-border" />

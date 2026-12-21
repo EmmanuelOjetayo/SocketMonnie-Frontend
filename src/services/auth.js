@@ -45,6 +45,20 @@ export async function verifyOtp({ email, otp }) {
 }
 
 /**
+ * ## Verify privileged-account MFA
+ * POST /api/auth/verify-admin-mfa
+ * Body: { email, otp }
+ * Response: { success, data: { user, mfaVerified, csrfToken } }
+ * Backend sets an httpOnly cookie — no token returned to JavaScript.
+ */
+export async function verifyAdminMfa({ email, otp }) {
+  if (USE_MOCK) {
+    return mockDelay({ success: true, mfaVerified: true, user: mockMember });
+  }
+  return apiClient.post("/auth/verify-admin-mfa", { email, otp });
+}
+
+/**
  * ## Resend Verification OTP
  * POST /api/auth/resend-otp
  * Body: { email }

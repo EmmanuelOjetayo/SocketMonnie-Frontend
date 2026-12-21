@@ -111,6 +111,19 @@ export function AuthProvider({ children }) {
   const login = useCallback(
     async (credentials) => {
       const res = await authService.login(credentials);
+      // Privileged accounts complete an MFA challenge before a session user
+      // exists; do not authenticate the context on the mfaRequired response.
+      if (!res?.data?.mfaRequired && !res?.mfaRequired) {
+        authenticate(extractUser(res) || res.data?.user);
+      }
+      return res;
+    },
+    [authenticate]
+  );
+
+  const verifyAdminMfa = useCallback(
+    async (credentials) => {
+      const res = await authService.verifyAdminMfa(credentials);
       authenticate(extractUser(res) || res.data?.user);
       return res;
     },
@@ -141,6 +154,7 @@ export function AuthProvider({ children }) {
     isLoading,
     isAuthenticated: !!user,
     login,
+    verifyAdminMfa,
     logout,
     authenticate,
     refreshUser,
