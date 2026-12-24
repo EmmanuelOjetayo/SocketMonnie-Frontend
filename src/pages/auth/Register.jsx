@@ -582,7 +582,7 @@ export function Register() {
                 <p className="text-xs font-bold text-gray-900 mt-2">
                   {idFile ? idFile.name : "Upload Front of ID Card"}
                 </p>
-                <p className="text-[10px] text-gray-500 mt-0.5">PNG, JPG or PDF (Max. 5MB)</p>
+                <p className="text-[10px] text-gray-500 mt-0.5">PNG, JPG or PDF (Max. 10MB)</p>
               </label>
 
               <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-[#3B62EC]/40 bg-[#EEF1FD] p-6 text-center">

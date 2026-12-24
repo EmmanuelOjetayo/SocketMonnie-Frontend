@@ -56,13 +56,24 @@ test("image already below 1MB is still passed through the compressor", async () 
   assert.ok(result.size <= MAX_UPLOAD_BYTES);
 });
 
-test("compressed image over 5MB is rejected and the oversized original is not uploaded", async () => {
+test("compressed image over 10MB is rejected and the oversized original is not uploaded", async () => {
   const original = makeFile(12 * 1024 * 1024, "camera.jpg", "image/jpeg");
 
   await assert.rejects(
-    () => prepareImageForUpload(original, () => {}, compressorReturning(6 * 1024 * 1024)),
+    () => prepareImageForUpload(original, () => {}, compressorReturning(11 * 1024 * 1024)),
     /Upload failed\. Please try another photo\./
   );
+});
+
+test("compressed image between 5MB and 10MB is accepted", async () => {
+  const original = makeFile(12 * 1024 * 1024, "camera.jpg", "image/jpeg");
+  const result = await prepareImageForUpload(
+    original,
+    () => {},
+    compressorReturning(8 * 1024 * 1024)
+  );
+  assert.ok(result.size > 5 * 1024 * 1024);
+  assert.ok(result.size <= MAX_UPLOAD_BYTES);
 });
 
 test("compression failure keeps a safe original, but rejects an oversized one", async () => {
@@ -87,7 +98,7 @@ test("PDF uploads pass through without compression but still obey the size limit
   assert.equal(calls, 0);
 
   await assert.rejects(
-    () => prepareImageForUpload(makeFile(6 * 1024 * 1024, "big.pdf", "application/pdf"), () => {}, async () => {}),
+    () => prepareImageForUpload(makeFile(11 * 1024 * 1024, "big.pdf", "application/pdf"), () => {}, async () => {}),
     /Upload failed\. Please try another photo\./
   );
 });

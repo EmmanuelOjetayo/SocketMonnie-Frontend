@@ -6,7 +6,7 @@ import imageCompression from "browser-image-compression";
  * Large camera images are compressed before they reach FormData so low-memory
  * mobile browsers do not have to hold and transfer the original 8-20MB file.
  */
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const TARGET_MAX_MB = 1.2;
 export const MAX_IMAGE_DIMENSION = 1200;
 
@@ -85,7 +85,7 @@ const toJpegFile = (compressed, original) => {
  * - Images are resized to <=1200px and converted to JPEG at ~80% quality.
  * - PDFs pass through unchanged but are still size-checked.
  * - If compression fails, the original is used only when it already passes
- *   the 5MB backend limit.
+ *   the 10MB backend limit.
  */
 export async function prepareImageForUpload(file, onStage = () => {}, compressor = imageCompression) {
   validateUploadFile(file);

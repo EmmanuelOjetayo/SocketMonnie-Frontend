@@ -646,8 +646,8 @@ export function Profile() {
       toast.error("Profile picture must be a JPEG, JPG, or PNG image.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Profile picture must be 5MB or smaller.");
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Profile picture must be 10MB or smaller.");
       return;
     }
 
